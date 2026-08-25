@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>CloudVault Dashboard</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            background: #f4f6f8;
+        }
+
+        header {
+            background: #222;
+            color: white;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 30px auto;
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+        }
+
+        button {
+            padding: 10px 15px;
+            margin: 5px;
+            cursor: pointer;
+        }
+
+        .storage {
+            background: #eef3ff;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 8px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th, td {
+            padding: 12px;
+            border-bottom: 1px solid #ddd;
+            text-align: left;
+        }
+
+        #message {
+            margin-top: 15px;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>CloudVault</h1>
+</header>
+
+<div class="container">
+
+    <h2>My Dashboard</h2>
+
+    <div class="storage">
+        <strong>Storage Used:</strong>
+        <span id="storage">Loading...</span>
+    </div>
+
+    <h3>Upload File</h3>
+
+    <input type="file" id="fileInput">
+    <button onclick="uploadFile()">Upload</button>
+
+    <div id="message"></div>
+
+    <h3>My Files</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Filename</th>
+                <th>Size</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+
+        <tbody id="fileList">
+        </tbody>
+    </table>
+
+    <button onclick="logout()">Logout</button>
+
+</div>
+
+<script>
+
+/*
+    IMPORTANT:
+    Change this IP to your EC2 Public IPv4 address.
+*/
+
+const API_URL = "http://100.31.193.126";
+
+const token = localStorage.getItem("cloudvault_token");
+
+if (!token) {
+    window.location.href = "index.html";
+}
+
+async function loadFiles() {
+
+    try {
+
+        const response = await fetch(API_URL + "/files", {
+            headers: {
+                "Authorization": "Bearer " + token
+            }
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Failed to load files");
+        }
+
+        const fileList = document.getElementById("fileList");
+
+        fileList.innerHTML = "";
+
+        data.files.forEach(file => {
+
+            const row = document.createElement("tr");
+
+            row.innerHTML = `
+                <td>${file.filename}</td>
+                <td>${formatSize(file.file_size)}</td>
+                <td>
+                    <button onclick="downloadFile('${file.file_id}')">
+                        Download
+                    </button>
+                </td>
+            `;
+
+            fileList.appendChild(row);
+        });
+
+    } catch (error) {
+
+        document.getElementById("message").innerText =
+            error.message;
+    }
+}
+
+async function uploadFile() {
+
+    const fileInput = document.getElementById("fileInput");
+
+    if (!fileInput.files.length) {
+        alert("Please select a file.");
+        return;
+    }
+
+    const file = fileInput.files[0];
+
+    const formData = new FormData();
+
+    formData.append("file", file);
+
+    document.getElementById("message").innerText =
+        "Uploading...";
+
+    try {
+
+        const response = await fetch(API_URL + "/upload", {
+            method: "POST",
+
+            headers: {
+                "Authorization": "Bearer " + token
+            },
+
+            body: formData
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Upload failed");
+        }
+
+        document.getElementById("message").innerText =
+            "File uploaded successfully!";
+
+        fileInput.value = "";
+
+        loadFiles();
+        loadStorage();
+
+    } catch (error) {
+
+        document.getElementById("message").innerText =
+            error.message;
+    }
+}
+
+async function loadStorage() {
+
+    try {
+
+        const response = await fetch(API_URL + "/storage-info", {
+            headers: {
+                "Authorization": "Bearer " + token
+            }
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Failed to load storage");
+        }
+
+        document.getElementById("storage").innerText =
+            data.total_mb + " MB (" + data.total_gb + " GB)";
+
+    } catch (error) {
+
+        document.getElementById("storage").innerText =
+            "Unable to load";
+    }
+}
+
+async function downloadFile(fileId) {
+
+    try {
+
+        const response = await fetch(
+            API_URL + "/download/" + fileId,
+            {
+                headers: {
+                    "Authorization": "Bearer " + token
+                }
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Download failed");
+        }
+
+        window.open(data.download_url, "_blank");
+
+    } catch (error) {
+
+        alert(error.message);
+    }
+}
+
+function formatSize(bytes) {
+
+    if (bytes < 1024) {
+        return bytes + " B";
+    }
+
+    if (bytes < 1024 * 1024) {
+        return (bytes / 1024).toFixed(2) + " KB";
+    }
+
+    if (bytes < 1024 * 1024 * 1024) {
+        return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+    }
+
+    return (bytes / (1024 * 1024 * 1024)).toFixed(2) + " GB";
+}
+
+function logout() {
+
+    localStorage.removeItem("cloudvault_token");
+
+    window.location.href = "index.html";
+}
+
+loadFiles();
+loadStorage();
+
+</script>
+
+</body>
+</html>

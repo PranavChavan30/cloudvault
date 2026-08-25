@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>CloudVault - Login</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <script src="https://cdn.jsdelivr.net/npm/amazon-cognito-identity-js@6.3.12/dist/amazon-cognito-identity.min.js"></script>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f8;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            background: white;
+            padding: 30px;
+            width: 350px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            text-align: center;
+        }
+
+        input {
+            width: 100%;
+            padding: 10px;
+            margin: 8px 0;
+            box-sizing: border-box;
+        }
+
+        button {
+            width: 100%;
+            padding: 11px;
+            margin-top: 10px;
+            cursor: pointer;
+        }
+
+        #message {
+            margin-top: 15px;
+            text-align: center;
+        }
+
+        .signup {
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>CloudVault</h1>
+
+    <div id="loginBox">
+        <h2>Login</h2>
+
+        <input type="email" id="loginEmail" placeholder="Email">
+        <input type="password" id="loginPassword" placeholder="Password">
+
+        <button onclick="login()">Login</button>
+        <button onclick="showSignup()">Create Account</button>
+    </div>
+
+    <div id="signupBox" class="signup">
+        <h2>Sign Up</h2>
+
+        <input type="email" id="signupEmail" placeholder="Email">
+        <input type="password" id="signupPassword" placeholder="Password">
+
+        <button onclick="signup()">Sign Up</button>
+        <button onclick="showLogin()">Back to Login</button>
+    </div>
+
+    <div id="message"></div>
+
+</div>
+
+<script>
+
+const poolData = {
+    UserPoolId: "us-east-1_gqpbxWg4n",
+    ClientId: "3dklkven24nlo6kmckr9nd91gi"
+};
+
+const userPool = new AmazonCognitoIdentity.CognitoUserPool(poolData);
+
+function showSignup() {
+    document.getElementById("loginBox").style.display = "none";
+    document.getElementById("signupBox").style.display = "block";
+    document.getElementById("message").innerText = "";
+}
+
+function showLogin() {
+    document.getElementById("signupBox").style.display = "none";
+    document.getElementById("loginBox").style.display = "block";
+    document.getElementById("message").innerText = "";
+}
+
+function signup() {
+
+    const email = document.getElementById("signupEmail").value;
+    const password = document.getElementById("signupPassword").value;
+
+    const attributes = [];
+
+    attributes.push(
+        new AmazonCognitoIdentity.CognitoUserAttribute({
+            Name: "email",
+            Value: email
+        })
+    );
+
+    userPool.signUp(
+        email,
+        password,
+        attributes,
+        null,
+        function(err, result) {
+
+            if (err) {
+                document.getElementById("message").innerText =
+                    err.message || JSON.stringify(err);
+                return;
+            }
+
+            document.getElementById("message").innerText =
+                "Signup successful! Check your email for verification.";
+
+            showLogin();
+        }
+    );
+}
+
+function login() {
+
+    const email = document.getElementById("loginEmail").value;
+    const password = document.getElementById("loginPassword").value;
+
+    const authenticationData = {
+        Username: email,
+        Password: password
+    };
+
+    const authenticationDetails =
+        new AmazonCognitoIdentity.AuthenticationDetails(authenticationData);
+
+    const userData = {
+        Username: email,
+        Pool: userPool
+    };
+
+    const cognitoUser =
+        new AmazonCognitoIdentity.CognitoUser(userData);
+
+    cognitoUser.authenticateUser(
+        authenticationDetails,
+        {
+            onSuccess: function(result) {
+
+                const accessToken = result.getAccessToken().getJwtToken();
+
+                localStorage.setItem("cloudvault_token", accessToken);
+
+                window.location.href = "dashboard.html";
+            },
+
+            onFailure: function(err) {
+
+                document.getElementById("message").innerText =
+                    err.message || JSON.stringify(err);
+            }
+        }
+    );
+}
+
+</script>
+
+</body>
+</html>
